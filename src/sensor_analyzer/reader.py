@@ -10,5 +10,9 @@ def read_sensor_data(file_path) :
         if readings.fieldnames is None:
             raise ValueError('File is empty')
         for reading in readings:
-            sensor_data.append(reading)
+            sensor_data.append(reading)    
     return sensor_data
+
+
+
+
