@@ -1,5 +1,5 @@
 import unittest
-from sensor_analyzer.validator import validate_required_fields, validate_timestamp, validate_sensor_configuration, validate_sensor_value
+from sensor_analyzer.validator import validate_required_fields, validate_timestamp, validate_sensor_configuration, validate_sensor_value, validate_sensor_data
 
 class TestValidateRequiredFields(unittest.TestCase) :
 
@@ -199,6 +199,207 @@ class TestValidateSensorValue(unittest.TestCase) :
         is_valid, errors = validate_sensor_value(value)
         self.assertFalse(is_valid) 
         self.assertIn({'type' : 'invalid_value', 'field' : 'value', 'message' : 'The value of the measurement is not finite'}, errors)
+
+class TestValidateSensorData(unittest.TestCase) :
+
+    def test_all_valid_records(self) :
+        readings = [
+            {
+                'timestamp': '2026-11-09T10:00:00',
+                'sensor_id': 'S01',
+                'sensor_type': 'lidar',
+                'value': '2.45',
+                'unit': 'm'
+            },
+            {
+                'timestamp': '2026-11-09T10:01:00',
+                'sensor_id': 'S03',
+                'sensor_type': 'temperature',
+                'value': '25.5',
+                'unit': 'C'
+            }
+        ]
+        valid_records, invalid_records = validate_sensor_data(readings)
+        self.assertEqual(readings[0]['value'], '2.45')
+        self.assertEqual(readings[1]['value'], '25.5')
+        self.assertEqual(len(valid_records), 2)
+        self.assertEqual(len(invalid_records), 0)
+        self.assertIsInstance(valid_records[0]['value'], float)
+        self.assertIsInstance(valid_records[1]['value'], float)
+
+    def test_missing_timestamp(self) :
+        readings = [
+            {
+                'sensor_id': 'S01',
+                'sensor_type': 'lidar',
+                'value': '2.45',
+                'unit': 'm'
+            }
+        ]
+        valid_records, invalid_records = validate_sensor_data(readings)
+        self.assertEqual(len(valid_records), 0)
+        self.assertEqual(len(invalid_records), 1)
+        self.assertEqual(invalid_records[0]['errors'][0]['type'], 'missing_field')
+
+    def test_invalid_timestamp(self) :
+        readings = [
+            {
+                'timestamp': 'not-a-date',
+                'sensor_id': 'S01',
+                'sensor_type': 'lidar',
+                'value': '2.45',
+                'unit': 'm'
+            }
+        ]
+        valid_records, invalid_records = validate_sensor_data(readings) 
+        self.assertEqual(len(valid_records) , 0)
+        self.assertEqual(len(invalid_records), 1)
+        self.assertEqual(invalid_records[0]['errors'][0]['type'], 'invalid_timestamp')
+
+    def test_unknown_sensor_id(self) :
+        readings = [
+            {
+                'timestamp': '2026-11-09T10:00:00',
+                'sensor_id': 'S99',
+                'sensor_type': 'lidar',
+                'value': '2.45',
+                'unit': 'm'
+            }
+        ]
+        valid_records, invalid_records = validate_sensor_data(readings)
+        self.assertEqual(len(valid_records), 0)
+        self.assertEqual(len(invalid_records), 1)
+        self.assertEqual(invalid_records[0]['errors'][0]['type'], 'invalid_sensor_configuration')
+
+    def test_incorrect_sensor_configuration(self):
+        readings = [
+            {
+                'timestamp': '2026-11-09T10:00:00',
+                'sensor_id': 'S01',
+                'sensor_type': 'temperature',
+                'value': '2.45',
+                'unit': 'm'
+            }
+        ]
+        valid_records, invalid_records = validate_sensor_data(readings)
+        self.assertEqual(len(valid_records), 0)
+        self.assertEqual(len(invalid_records), 1)
+        self.assertEqual(invalid_records[0]['errors'][0]['field'], 'sensor_type')
+
+    def test_nonnumeric_measurement(self) :
+        readings = [
+            {
+                'timestamp': '2026-11-09T10:00:00',
+                'sensor_id': 'S01',
+                'sensor_type': 'lidar',
+                'value': 'abc',
+                'unit': 'm'
+            }
+        ]
+        valid_records, invalid_records = validate_sensor_data(readings)
+        self.assertEqual(len(valid_records), 0)
+        self.assertEqual(len(invalid_records), 1)
+        self.assertEqual(invalid_records[0]['errors'][0]['type'], 'invalid_value')
+        self.assertEqual(invalid_records[0]['record']['value'], 'abc')
+
+    def test_nonfinite_measurement(self) :
+        readings = [
+            {
+                'timestamp': '2026-11-09T10:00:00',
+                'sensor_id': 'S01',
+                'sensor_type': 'lidar',
+                'value': 'nan',
+                'unit': 'm'
+            }
+        ]
+        valid_records, invalid_records = validate_sensor_data(readings)
+        self.assertEqual(len(valid_records), 0)
+        self.assertEqual(len(invalid_records), 1)
+        self.assertEqual(invalid_records[0]['errors'][0]['type'], 'invalid_value')
+
+    def test_unexpected_field(self) :
+        readings = [
+            {
+                'timestamp': '2026-11-09T10:00:00',
+                'sensor_id': 'S01',
+                'sensor_type': 'lidar',
+                'value': '2.45',
+                'unit': 'm',
+                'extra_field': 'unexpected'
+            }
+        ]
+        valid_records, invalid_records = validate_sensor_data(readings)
+        self.assertEqual(len(valid_records), 0)
+        self.assertEqual(len(invalid_records), 1)
+        self.assertEqual(invalid_records[0]['errors'][0]['type'], 'unexpected_field')
+
+    def test_multiple_errors_in_one_record(self) :
+        readings = [
+            {
+                'timestamp': 'not-a-date',
+                'sensor_id': 'S01',
+                'sensor_type': 'lidar',
+                'value': 'abc',
+                'unit': 'm'
+            }
+        ]
+        valid_records, invalid_records = validate_sensor_data(readings)
+        self.assertEqual(len(valid_records), 0)
+        self.assertEqual(len(invalid_records), 1)
+        self.assertEqual(len(invalid_records[0]['errors']), 2)
+        self.assertEqual(invalid_records[0]['errors'][0]['type'], 'invalid_timestamp')
+        self.assertEqual(invalid_records[0]['errors'][1]['type'], 'invalid_value')
+
+    def test_missing_sensor_id(self) :
+        readings = [
+            {
+                'timestamp': '2026-11-09T10:00:00',
+                'sensor_type': 'lidar',
+                'value': '2.45',
+                'unit': 'm'
+            }
+        ]
+        valid_records, invalid_records = validate_sensor_data(readings)
+        self.assertEqual(len(valid_records), 0)
+        self.assertEqual(len(invalid_records), 1)
+        self.assertEqual(invalid_records[0]['sensor_id'], None)
+
+    def test_mixed_dataset(self) :
+        readings = [
+            {
+                'timestamp': '2026-11-09T10:00:00',
+                'sensor_id': 'S01',
+                'sensor_type': 'lidar',
+                'value': '2.45',
+                'unit': 'm'
+            },
+            {
+                'timestamp': '2026-11-09T10:00:00',
+                'sensor_id': 'S01',
+                'sensor_type': 'lidar',
+                'value': 'nan',
+                'unit': 'm'
+            },
+            {
+                'timestamp': '2026-11-09T10:01:00',
+                'sensor_id': 'S03',
+                'sensor_type': 'temperature',
+                'value': '25.5',
+                'unit': 'C'
+            }
+        ]
+        valid_records, invalid_records = validate_sensor_data(readings)
+        self.assertEqual(len(valid_records), 2)
+        self.assertEqual(len(invalid_records), 1)
+        self.assertIsInstance(valid_records[0]['value'], float)
+        self.assertIsInstance(valid_records[1]['value'], float)
+        self.assertEqual(invalid_records[0]['errors'][0]['type'], 'invalid_value')
+
+
+
+
+
+
 
 
 

@@ -1,7 +1,6 @@
 from datetime import datetime
 from math import isfinite
 REQUIRED_FIELDS = ('timestamp', 'sensor_id', 'sensor_type', 'value', 'unit')
-ERROR_TYPES = ('missing_field', 'unexpected_field', 'invalid_value', 'invalid_timestamp', 'invalid_sensor_configuration', 'empty/whitespace_value')
 sensor_config = {'S01': {'type': 'lidar', 'unit': 'm'}, 'S02': {'type': 'ultrasonic', 'unit': 'm'}, 'S03': {'type': 'temperature', 'unit': 'C'}}
 
 def validate_required_fields(record) :
@@ -56,10 +55,39 @@ def validate_sensor_value(value) :
 
     return len(found_errors) == 0, found_errors
 
+def has_fields(record, fields) :
+    return all(field in record and record[field] is not None and record[field].strip() != '' for field in fields)
+
 
 def validate_sensor_data(readings) :
     valid_records = []
     invalid_records = []
     for reading in readings:
+        record_errors = []
         is_valid, errors = validate_required_fields(reading)
+        record_errors.extend(errors)
+        if has_fields(reading, ('timestamp',)):
+            valid_timestamp, errors = validate_timestamp(reading['timestamp'])
+            if not valid_timestamp:
+                record_errors.extend(errors)
+        if has_fields(reading, ('sensor_id', 'sensor_type', 'unit')):
+            valid_config, errors = validate_sensor_configuration(reading)
+            if not valid_config:
+                record_errors.extend(errors)
+        if has_fields(reading, ('value',)):
+            valid_value, errors = validate_sensor_value(reading['value'])
+            if not valid_value:
+                record_errors.extend(errors)
+
+
+        if len(record_errors) == 0:
+            valid_record = reading.copy()
+            valid_record['value'] = float(valid_record['value'])
+            valid_records.append(valid_record)
+        else:
+            invalid_records.append({'sensor_id' : reading.get('sensor_id'), 'record' : reading, 'errors' : record_errors})
+
+    return valid_records, invalid_records
+
+            
         
