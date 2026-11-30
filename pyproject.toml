@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "robot-sensor-analyzer"
 version = "0.1.0"
-description = "A Python application for analyzing robotic sensor measurements"
+description = "A Python program that reads, validates, and analyzes robotic sensor data, including detecting anomalies"
 requires-python = ">=3.13"
 dependencies = []
 
