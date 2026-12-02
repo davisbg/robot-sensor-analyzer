@@ -319,7 +319,7 @@ To run the complete test suite:
 python -m unittest discover -s tests -v
 ```
 
-The current test suite contains 65 tests covering CSV ingestion, validation, analysis, anomaly detection, report generation, and pipeline integration.
+The current test structure contains 65 tests covering CSV ingestion, validation, analysis, anomaly detection, report generation, and pipeline integration.
 
 ## Documentation Acknowledgment
 
