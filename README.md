@@ -28,7 +28,7 @@ The application currently reads sensor measurements from CSV files. I designed t
 ### Clone the Repository
 
 ```bash
-git clone YOUR_GITHUB_REPOSITORY_URL
+git clone https://github.com/davisbg/robot-sensor-analyzer.git
 cd Robot-Sensor-Analyzer
 ```
 
